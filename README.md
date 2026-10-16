@@ -1,9 +1,9 @@
-# OURSPACY
+# MYLSM
 
 Computation of **Language Style Matching (LSM)** over dialogue
 transcripts, using [spaCy](https://spacy.io/) for morphosyntactic
 analysis. The Python package is called `lsm_spacy` (that's what you
-import in code), but the project/repo is called **OURSPACY** for now.
+import in code), but the project/repo is called **MYLSM** for now.
 
 LSM measures how much two people in a conversation match each other's use
 of function words (pronouns, articles, prepositions, negations, adverbs,
@@ -27,8 +27,8 @@ The package isn't published on PyPI yet, so for now this is the **only**
 supported installation process:
 
 ```bash
-git clone https://github.com/tototomygallo/OURSPACY
-cd OURSPACY
+git clone https://github.com/tototomygallo/MYLSM
+cd MYLSM
 pip install -e ".[dev]"
 python -m spacy download es_core_news_md
 python -m spacy download en_core_web_md
