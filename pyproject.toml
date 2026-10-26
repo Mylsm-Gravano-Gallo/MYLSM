@@ -25,9 +25,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/tototomygallo/OURSPACY"
-Repository = "https://github.com/tototomygallo/OURSPACY"
-# Documentation = "https://lsm-spacy.readthedocs.io"  # si en algún momento armás docs con Sphinx
+Homepage = "https://github.com/tototomygallo/MYLSM"
+Repository = "https://github.com/tototomygallo/MYLSM"
+# Documentation = "https://lsm-spacy.readthedocs.io"  # if documentation is later built with Sphinx
 
 [project.optional-dependencies]
 dev = [

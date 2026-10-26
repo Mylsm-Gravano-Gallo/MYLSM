@@ -3,7 +3,7 @@
 Computation of **Language Style Matching (LSM)** over dialogue
 transcripts, using [spaCy](https://spacy.io/) for morphosyntactic
 analysis. The Python package is called `lsm_spacy` (that's what you
-import in code), but the project/repo is called **MYLSM** for now.
+import in code), and the project/repository is called **MYLSM**.
 
 LSM measures how much two people in a conversation match each other's use
 of function words (pronouns, articles, prepositions, negations, adverbs,
@@ -32,6 +32,9 @@ cd MYLSM
 pip install -e ".[dev]"
 python -m spacy download es_core_news_md
 python -m spacy download en_core_web_md
+# Download these models if you use German or Portuguese:
+python -m spacy download de_core_news_md
+python -m spacy download pt_core_news_md
 pytest
 ```
 
@@ -59,7 +62,7 @@ Available options:
 
 | Option        | Default | Description                                                     |
 | ------------- | ------- | ---------------------------------------------------------------- |
-| `--lang`      | `es`    | Language of the dialogue (`es` or `en`).                          |
+| `--lang`      | `es`    | Language of the dialogue (`es`, `en`, `gm`, or `pt`).                          |
 | `--min-words` | `20`    | Minimum words per speaker for the LSM to be considered valid.     |
 
 Examples:
@@ -181,7 +184,7 @@ saving results to a CSV or DataFrame, filter with something like
 
 ```python
 from lsm_spacy import supported_languages
-print(supported_languages())  # ['es', 'en']
+print(supported_languages())  # ['es', 'en', 'gm', 'pt']
 ```
 
 Adding a new language means editing `src/lsm_spacy/core.py`, in the two

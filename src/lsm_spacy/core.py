@@ -160,47 +160,47 @@ def count_categories(text: str, lang: str = "es"):
     # 3. GERMAN
     # ------------------------------------------
     elif lang == "gm":
-            # Lemas de auxiliares principales en alemán
-        LEMAS_AUX = {"sein", "haben", "werden"}
+        # Lemmas of the main German auxiliary verbs
+        AUX_LEMMAS = {"sein", "haben", "werden"}
 
         for t in doc:
             if t.is_punct or t.is_space:
                 continue
 
-            tag = t.tag_  # Etiqueta STTS fina para alemán
+            tag = t.tag_  # Fine-grained STTS tag for German
             lemma = t.lemma_.lower()
 
-            # 1. Negaciones ('nicht' o determinantes negativos como 'kein/keine')
+            # 1. Negations (nicht or negative determiners such as kein/keine)
             if tag == "PTKNEG" or lemma == "kein":
                 counts["negate"] += 1
 
-            # 2. Pronombres Personales (ich, du, er, sich, mein, dein...)
+            # 2. Personal pronouns (ich, du, er, sich, mein, dein...)
             elif tag in ["PPER", "PRF", "POSS"]:
                 counts["ppron"] += 1
 
-            # 3. Pronombres Impersonales/Demostrativos (das, dies, jemand, wer...)
+            # 3. Impersonal/demonstrative pronouns (das, dies, jemand, wer...)
             elif tag in ["PIS", "PDS", "PDAT", "PWS", "PWAT", "PRELS"]:
                 counts["ipron"] += 1
 
-            # 4. Artículos (der, die, das, ein, eine...)
+            # 4. Articles
             elif tag == "ART":
                 counts["article"] += 1
 
-            # 5. Preposiciones (in, auf, mit y fusiones como im, am, zum)
+            # 5. Prepositions
             elif tag in ["APPR", "APPRART", "APPO"]:
                 counts["prep"] += 1
 
-            # 6. Adverbios (hier, da, schnell, damit, darüber...)
+            # 6. Adverbs (checked after negation)
             elif tag in ["ADV", "PAV"]:
                 counts["adverb"] += 1
 
-            # 7. Verbos Auxiliares (formas conjugadas de sein, haben, werden)
+            # 7. Auxiliary verbs
             elif tag.startswith("VA") or (
-                t.pos_ in ["VERB", "AUX"] and lemma in LEMAS_AUX
+                t.pos_ in ["VERB", "AUX"] and lemma in AUX_LEMMAS
             ):
                 counts["auxverb"] += 1
 
-            # 8. Conjunciones (und, oder, aber, weil, dass...)
+            # 8. Conjunctions (coordinating and subordinating)
             elif tag in ["KON", "KOUS", "KOUI"] or t.pos_ in ["CCONJ", "SCONJ"]:
                 counts["conj"] += 1
 
@@ -211,39 +211,39 @@ def count_categories(text: str, lang: str = "es"):
         for t in doc:
             if t.is_punct or t.is_space:
                 continue
-            # Atributo morfológico en dict o lista para verificar claves/valores
+            # Read morphological features for category checks
             polarity = t.morph.get("Polarity")
             prontype = t.morph.get("PronType")
             definite = t.morph.get("Definite")
 
-            # 1. Negaciones (Estricto por marcador morfológico UD)
+            # 1. Negations (strictly based on the UD morphological marker)
             if "Neg" in polarity:
                 counts["negate"] += 1
 
-            # 2 y 3. Pronombres (Personales/Poseedores vs Impersonales/Otros)
+            # 2 and 3. Pronouns (personal/possessive vs. impersonal/other)
             elif t.pos_ == "PRON":
                 if "Prs" in prontype:
                     counts["ppron"] += 1
                 else:
                     counts["ipron"] += 1
 
-            # 4. Artículos (Definidos e Indefinidos)
+            # 4. Articles
             elif t.pos_ == "DET" and any(d in definite for d in ["Def", "Ind"]):
                 counts["article"] += 1
 
-            # 5. Preposiciones
+            # 5. Prepositions
             elif t.pos_ == "ADP":
                 counts["prep"] += 1
 
-            # 6. Adverbios (Evaluado tras negate)
+            # 6. Adverbs (checked after negation)
             elif t.pos_ == "ADV":
                 counts["adverb"] += 1
 
-            # 7. Verbos Auxiliares
+            # 7. Auxiliary verbs
             elif t.pos_ == "AUX":
                 counts["auxverb"] += 1
 
-            # 8. Conjunciones (Coordinantes y Subordinantes)
+            # 8. Conjunctions (coordinating and subordinating)
             elif t.pos_ in ["CCONJ", "SCONJ"]:
                 counts["conj"] += 1
 
@@ -265,7 +265,7 @@ def count_categories(text: str, lang: str = "es"):
 def calculate_lsm(conversation: list[str], lang: str = "es", min_words: int = 20) -> Optional[float]:
     """
     Takes a list of strings ["SPEAKER_A: text", "SPEAKER_B: text"] and
-    computes the LSM metric for the specified language ('es' or 'en').
+    computes the LSM metric for the specified language ('es', 'en', 'gm', or 'pt').
 
     Returns None (not a float) when the LSM value is undefined: if there
     are fewer than 2 speakers, or if either of the two main speakers has

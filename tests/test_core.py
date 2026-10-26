@@ -56,7 +56,7 @@ def test_unsupported_language_raises_valueerror():
 
 def test_lines_without_separator_are_ignored():
     dialogue = [
-        "esto no tiene separador de hablante",
+        "this line has no speaker separator",
         "A: Hola, ¿cómo estás?",
         "B: Muy bien, gracias.",
     ]

@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
-      id-token: write  # necesario para "trusted publishing" (sin API token)
+      id-token: write  # required for trusted publishing (without an API token)
 
     steps:
       - uses: actions/checkout@v4
@@ -19,11 +19,11 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Instalar herramientas de build
+      - name: Install build tools
         run: pip install build
 
-      - name: Construir el paquete
+      - name: Build the package
         run: python -m build
 
-      - name: Publicar en PyPI
+      - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
