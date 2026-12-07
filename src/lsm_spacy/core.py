@@ -35,10 +35,10 @@ def _get_model(lang: str):
             _MODELS["en"] = spacy.load("en_core_web_md")
         return _MODELS["en"]
 
-    elif lang == "gm":
-        if "gm" not in _MODELS:
-            _MODELS["gm"] = spacy.load("de_core_news_md")
-        return _MODELS["gm"]
+    elif lang == "de":
+        if "de" not in _MODELS:
+            _MODELS["de"] = spacy.load("de_core_news_md")
+        return _MODELS["de"]
 
     elif lang == "pt":
         if "pt" not in _MODELS:
@@ -57,7 +57,7 @@ def _get_model(lang: str):
 
 def supported_languages() -> list[str]:
     """List of currently supported language codes."""
-    return ["es", "en", "gm", "pt"]  # + ["jp"] if you add Japanese support
+    return ["es", "en", "de", "pt"]  # + ["jp"] if you add Japanese support
 
 
 # ==========================================
@@ -159,7 +159,7 @@ def count_categories(text: str, lang: str = "es"):
     # ------------------------------------------
     # 3. GERMAN
     # ------------------------------------------
-    elif lang == "gm":
+    elif lang == "de":
         # Lemmas of the main German auxiliary verbs
         AUX_LEMMAS = {"sein", "haben", "werden"}
 
@@ -265,7 +265,7 @@ def count_categories(text: str, lang: str = "es"):
 def calculate_lsm(conversation: list[str], lang: str = "es", min_words: int = 20) -> Optional[float]:
     """
     Takes a list of strings ["SPEAKER_A: text", "SPEAKER_B: text"] and
-    computes the LSM metric for the specified language ('es', 'en', 'gm', or 'pt').
+    computes the LSM metric for the specified language ('es', 'en', 'de', or 'pt').
 
     Returns None (not a float) when the LSM value is undefined: if there
     are fewer than 2 speakers, or if either of the two main speakers has
