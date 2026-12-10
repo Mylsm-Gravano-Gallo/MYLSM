@@ -27,7 +27,7 @@ The package isn't published on PyPI yet, so for now this is the **only**
 supported installation process:
 
 ```bash
-git clone https://github.com/tototomygallo/MYLSM
+git clone https://github.com/Mylsm-Gravano-Gallo/MYLSM
 cd MYLSM
 pip install -e ".[dev]"
 python -m spacy download es_core_news_md
