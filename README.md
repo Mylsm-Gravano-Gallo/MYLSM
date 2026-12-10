@@ -62,7 +62,7 @@ Available options:
 
 | Option        | Default | Description                                                     |
 | ------------- | ------- | ---------------------------------------------------------------- |
-| `--lang`      | `es`    | Language of the dialogue (`es`, `en`, `gm`, or `pt`).                          |
+| `--lang`      | `es`    | Language of the dialogue (`es`, `en`, `de`, or `pt`).                          |
 | `--min-words` | `20`    | Minimum words per speaker for the LSM to be considered valid.     |
 
 Examples:
@@ -184,15 +184,34 @@ saving results to a CSV or DataFrame, filter with something like
 
 ```python
 from lsm_spacy import supported_languages
-print(supported_languages())  # ['es', 'en', 'gm', 'pt']
+print(supported_languages())  # ['es', 'en', 'de', 'pt']
 ```
 
-Adding a new language means editing `src/lsm_spacy/core.py`, in the two
-spots marked with the `[ADD A NEW LANGUAGE HERE]` comment:
+## How words are categorized
 
-1. In `_get_model`, to load the corresponding spaCy model.
-2. In `count_categories`, adding a new `elif lang == "..."` with that
-   language's counting rules.
+Every category is defined by one Universal Dependencies rule (UPOS tag
+plus morphological features), with no word lists, and the rules are the
+same for every language:
+
+| Category  | Rule |
+| --------- | ---- |
+| `negate`  | `Polarity=Neg` or `PronType=Neg`, or the parser's negation dependency (`neg` in English, `ng` in German). Checked first. |
+| `ppron`   | `PRON` or `DET` with `PronType=Prs` (possessives included), except 3rd-person neuter ones (*it*, German *es*) |
+| `ipron`   | any other `PRON`, and demonstrative `DET` (`PronType=Dem`) |
+| `article` | `DET` with `PronType=Art` |
+| `prep`    | `ADP` |
+| `adverb`  | `ADV` |
+| `auxverb` | `AUX` |
+| `conj`    | `CCONJ` or `SCONJ` |
+
+Words are all tokens except punctuation and whitespace. The categories
+follow LIWC's function-word categories, but the definitions are
+grammatical rather than LIWC's word lists, so the percentages are not
+identical to LIWC's.
+
+Adding a new language only takes a spaCy model that produces UD tags and
+features: add it to `MODELS` in `src/lsm_spacy/core.py` (marked with
+`[ADD A NEW LANGUAGE HERE]`) and download the model.
 
 ## License
 

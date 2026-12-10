@@ -2,10 +2,10 @@
 Language Style Matching (LSM) computation over dialogue transcripts,
 using spaCy for morphosyntactic analysis.
 
-Everything lives in a single file on purpose: model loading, the
-per-language category counting (dispatched with an if/elif on the
-language) and the main calculate_lsm function. To add a new language it's
-enough to touch this file in the two spots marked below.
+Every category is defined with one Universal Dependencies rule (UPOS tag
+plus morphological features), with no word lists, and the rules are the
+same for every language. Adding a language only requires a spaCy model
+that produces UD tags and features: add it to MODELS below.
 """
 
 from collections import defaultdict
@@ -15,53 +15,37 @@ from typing import Optional
 import spacy
 
 # ==========================================
-# MODEL LOADING (lazy loading + cache)
+# MODELS (one per language, loaded lazily and cached)
 # ==========================================
 
-_MODELS = {}
+MODELS = {
+    "es": "es_core_news_md",
+    "en": "en_core_web_md",
+    "de": "de_core_news_md",
+    "pt": "pt_core_news_md",
+    # [ADD A NEW LANGUAGE HERE], e.g. "it": "it_core_news_md",
+}
+
+_LOADED = {}
 
 
 def _get_model(lang: str):
     """Loads the spaCy model for the requested language, caching it so it
     isn't reloaded on every call."""
-
-    if lang == "es":
-        if "es" not in _MODELS:
-            _MODELS["es"] = spacy.load("es_core_news_md")
-        return _MODELS["es"]
-
-    elif lang == "en":
-        if "en" not in _MODELS:
-            _MODELS["en"] = spacy.load("en_core_web_md")
-        return _MODELS["en"]
-
-    elif lang == "de":
-        if "de" not in _MODELS:
-            _MODELS["de"] = spacy.load("de_core_news_md")
-        return _MODELS["de"]
-
-    elif lang == "pt":
-        if "pt" not in _MODELS:
-            _MODELS["pt"] = spacy.load("pt_core_news_md")
-        return _MODELS["pt"]
-
-    # [ADD A NEW LANGUAGE HERE]
-    # elif lang == "jp":
-    #     if "jp" not in _MODELS:
-    #         _MODELS["jp"] = spacy.load("ja_core_news_md")
-    #     return _MODELS["jp"]
-
-    else:
+    if lang not in MODELS:
         raise ValueError(f"No model configured for language '{lang}'.")
+    if lang not in _LOADED:
+        _LOADED[lang] = spacy.load(MODELS[lang])
+    return _LOADED[lang]
 
 
 def supported_languages() -> list[str]:
     """List of currently supported language codes."""
-    return ["es", "en", "de", "pt"]  # + ["jp"] if you add Japanese support
+    return list(MODELS)
 
 
 # ==========================================
-# PER-LANGUAGE CATEGORY COUNTING
+# CATEGORIES
 # ==========================================
 
 CATEGORIES = [
@@ -75,187 +59,64 @@ CATEGORIES = [
     "conj",     # conjunctions
 ]
 
+# Negation dependency labels of spaCy's parsers (not part of UD): "neg" in
+# English, "ng" in German. They catch negations the morphology misses
+# (e.g. German "nicht").
+NEGATION_DEPS = ("neg", "ng")
 
-def _is_negation_es(t) -> bool:
-    return (
-        t.lemma_.lower() == "no"
-        or t.dep_ == "neg"
-        or "Neg" in t.morph.get("PronType")
-        or "Neg" in t.morph.get("Polarity")
-    )
+# Plain UPOS tag -> category.
+UPOS_CATEGORIES = {
+    "ADP": "prep",
+    "ADV": "adverb",
+    "AUX": "auxverb",
+    "CCONJ": "conj",
+    "SCONJ": "conj",
+}
+
+
+def category(t) -> Optional[str]:
+    """LSM category of a spaCy token, or None. The rules, in order:
+
+    negate   Polarity=Neg, PronType=Neg, or a negation dependency
+    ppron    PRON or DET with PronType=Prs (possessives included), except
+             3rd-person neuter ones (personal pronouns refer to people)
+    ipron    any other PRON, and demonstrative DET (PronType=Dem)
+    article  DET with PronType=Art
+    prep     ADP
+    adverb   ADV
+    auxverb  AUX
+    conj     CCONJ or SCONJ
+    """
+    pron_type = t.morph.get("PronType")
+    if "Neg" in t.morph.get("Polarity") or "Neg" in pron_type or t.dep_ in NEGATION_DEPS:
+        return "negate"
+    neuter_3rd = "3" in t.morph.get("Person") and "Neut" in t.morph.get("Gender")
+    if t.pos_ in ("PRON", "DET") and "Prs" in pron_type and not neuter_3rd:
+        return "ppron"
+    if t.pos_ == "PRON":
+        return "ipron"
+    if t.pos_ == "DET":
+        if "Art" in pron_type:
+            return "article"
+        return "ipron" if "Dem" in pron_type else None
+    return UPOS_CATEGORIES.get(t.pos_)
 
 
 def count_categories(text: str, lang: str = "es"):
     """
-    Analyzes a text and returns (count_per_category, word_count)
-    according to the morphosyntactic rules of the chosen language.
-
-    Each category's rules depend on the spaCy tagset of each language
-    (e.g. how negation is marked), which is why counting is done with an
-    if/elif per language instead of a single shared piece of logic.
+    Analyzes a text and returns (count_per_category, word_count). Words
+    are all tokens except punctuation and whitespace.
     """
-    nlp = _get_model(lang)
     counts = defaultdict(int)
-    doc = nlp(text)
-
-    # ------------------------------------------
-    # 1. SPANISH
-    # ------------------------------------------
-    if lang == "es":
-        for t in doc:
-            if t.is_punct or t.is_space:
-                continue
-            if _is_negation_es(t):
-                counts["negate"] += 1
-            elif t.pos_ == "PRON":
-                if "Prs" in t.morph.get("PronType"):
-                    counts["ppron"] += 1
-                else:
-                    counts["ipron"] += 1
-            elif t.pos_ == "DET":
-                if "Art" in t.morph.get("PronType"):
-                    counts["article"] += 1
-            elif t.pos_ == "ADP":
-                counts["prep"] += 1
-            elif t.pos_ == "ADV":
-                counts["adverb"] += 1
-            elif t.pos_ == "AUX":
-                counts["auxverb"] += 1
-            elif t.pos_ in ("CCONJ", "SCONJ"):
-                counts["conj"] += 1
-
-        total_words = len([t for t in doc if not (t.is_space or t.is_punct)])
-        return counts, total_words
-
-    # ------------------------------------------
-    # 2. ENGLISH
-    # ------------------------------------------
-    elif lang == "en":
-        for t in doc:
-            if t.is_punct or t.is_space:
-                continue
-
-            if t.dep_ == "neg":
-                counts["negate"] += 1
-            elif t.pos_ == "PRON":
-                if t.tag_ in ("PRP", "PRP$"):
-                    counts["ppron"] += 1
-                else:
-                    counts["ipron"] += 1
-            elif t.pos_ == "DET":
-                counts["article"] += 1
-            elif t.pos_ == "ADP":
-                counts["prep"] += 1
-            elif t.pos_ == "ADV":
-                counts["adverb"] += 1
-            elif t.pos_ == "AUX":
-                counts["auxverb"] += 1
-            elif t.pos_ in ("CCONJ", "SCONJ"):
-                counts["conj"] += 1
-
-        total_words = len([t for t in doc if not (t.is_space or t.is_punct)])
-        return counts, total_words
-
-    # ------------------------------------------
-    # 3. GERMAN
-    # ------------------------------------------
-    elif lang == "de":
-        # Lemmas of the main German auxiliary verbs
-        AUX_LEMMAS = {"sein", "haben", "werden"}
-
-        for t in doc:
-            if t.is_punct or t.is_space:
-                continue
-
-            tag = t.tag_  # Fine-grained STTS tag for German
-            lemma = t.lemma_.lower()
-
-            # 1. Negations (nicht or negative determiners such as kein/keine)
-            if tag == "PTKNEG" or lemma == "kein":
-                counts["negate"] += 1
-
-            # 2. Personal pronouns (ich, du, er, sich, mein, dein...)
-            elif tag in ["PPER", "PRF", "POSS"]:
-                counts["ppron"] += 1
-
-            # 3. Impersonal/demonstrative pronouns (das, dies, jemand, wer...)
-            elif tag in ["PIS", "PDS", "PDAT", "PWS", "PWAT", "PRELS"]:
-                counts["ipron"] += 1
-
-            # 4. Articles
-            elif tag == "ART":
-                counts["article"] += 1
-
-            # 5. Prepositions
-            elif tag in ["APPR", "APPRART", "APPO"]:
-                counts["prep"] += 1
-
-            # 6. Adverbs (checked after negation)
-            elif tag in ["ADV", "PAV"]:
-                counts["adverb"] += 1
-
-            # 7. Auxiliary verbs
-            elif tag.startswith("VA") or (
-                t.pos_ in ["VERB", "AUX"] and lemma in AUX_LEMMAS
-            ):
-                counts["auxverb"] += 1
-
-            # 8. Conjunctions (coordinating and subordinating)
-            elif tag in ["KON", "KOUS", "KOUI"] or t.pos_ in ["CCONJ", "SCONJ"]:
-                counts["conj"] += 1
-
-        total_words = len([t for t in doc if not (t.is_space or t.is_punct)])
-        return counts, total_words
-
-    elif lang == "pt":
-        for t in doc:
-            if t.is_punct or t.is_space:
-                continue
-            # Read morphological features for category checks
-            polarity = t.morph.get("Polarity")
-            prontype = t.morph.get("PronType")
-            definite = t.morph.get("Definite")
-
-            # 1. Negations (strictly based on the UD morphological marker)
-            if "Neg" in polarity:
-                counts["negate"] += 1
-
-            # 2 and 3. Pronouns (personal/possessive vs. impersonal/other)
-            elif t.pos_ == "PRON":
-                if "Prs" in prontype:
-                    counts["ppron"] += 1
-                else:
-                    counts["ipron"] += 1
-
-            # 4. Articles
-            elif t.pos_ == "DET" and any(d in definite for d in ["Def", "Ind"]):
-                counts["article"] += 1
-
-            # 5. Prepositions
-            elif t.pos_ == "ADP":
-                counts["prep"] += 1
-
-            # 6. Adverbs (checked after negation)
-            elif t.pos_ == "ADV":
-                counts["adverb"] += 1
-
-            # 7. Auxiliary verbs
-            elif t.pos_ == "AUX":
-                counts["auxverb"] += 1
-
-            # 8. Conjunctions (coordinating and subordinating)
-            elif t.pos_ in ["CCONJ", "SCONJ"]:
-                counts["conj"] += 1
-
-        total_words = len([t for t in doc if not (t.is_space or t.is_punct)])
-        return counts, total_words
-    # ------------------------------------------
-    # [ADD A NEW LANGUAGE HERE]
-    # E.g.: elif lang == "jp": ...
-    # ------------------------------------------
-
-    else:
-        raise ValueError(f"Support not implemented for language: '{lang}'")
+    total_words = 0
+    for t in _get_model(lang)(text):
+        if t.is_punct or t.is_space:
+            continue
+        total_words += 1
+        c = category(t)
+        if c:
+            counts[c] += 1
+    return counts, total_words
 
 
 # ==========================================
